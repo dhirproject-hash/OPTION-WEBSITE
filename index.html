@@ -23,15 +23,25 @@
             align-items: center;
         }
 
-        .logo { font-size: 1.4rem; font-weight: 700; }
-        .logo span { color: #90caf9; }
+        .logo {
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .logo span {
+            color: #90caf9;
+        }
 
         nav ul {
             display: flex;
             gap: 20px;
             list-style: none;
         }
-        nav a { color: #fff; text-decoration: none; }
+
+        nav a {
+            color: #fff;
+            text-decoration: none;
+        }
 
         .container {
             max-width: 1300px;
@@ -47,7 +57,7 @@
 
         th {
             background: #eef1f7;
-            padding: 8px;
+            padding: 10px 8px;
             text-transform: uppercase;
         }
 
@@ -57,19 +67,60 @@
             border-bottom: 1px solid #eee;
         }
 
-        .call { background: #e8f5e9; }
-        .put { background: #ffebee; }
-        .strike { background: #e8eaf6; font-weight: bold; }
+        .call {
+            background: #e8f5e9;
+        }
 
-        tr:hover td { background: #f3f6ff; }
+        .put {
+            background: #ffebee;
+        }
 
+        .strike {
+            background: #e8eaf6;
+            font-weight: bold;
+        }
+
+        tr:hover td {
+            background: #f3f6ff;
+        }
+
+        #status-message {
+            padding: 12px;
+            margin-bottom: 15px;
+            border-radius: 5px;
+            display: none;
+        }
+
+        .loading {
+            display: block !important;
+            background: #e3f2fd;
+            color: #1565c0;
+        }
+
+        .error {
+            display: block !important;
+            background: #ffebee;
+            color: #c62828;
+            white-space: pre-wrap;
+        }
+
+        .success {
+            display: block !important;
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
     </style>
-
 </head>
+
 <body>
 
 <header>
     <div class="logo">Options<span>Analyst</span></div>
+
     <nav>
         <ul>
             <li><a href="index.html">Dashboard</a></li>
@@ -79,78 +130,217 @@
 </header>
 
 <div class="container">
+
     <h2>NIFTY Weekly Option Chain</h2>
 
-    <table>
-        <thead>
-            <tr>
-                <th colspan="4" style="color:#2e7d32;">CALLS</th>
-                <th>Strike</th>
-                <th colspan="4" style="color:#c62828;">PUTS</th>
-            </tr>
-            <tr>
-                <th>OI</th>
-                <th>Chg OI</th>
-                <th>LTP</th>
-                <th>IV</th>
+    <div id="status-message"></div>
 
-                <th></th>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th colspan="4" style="color:#2e7d32;">CALLS</th>
+                    <th>Strike</th>
+                    <th colspan="4" style="color:#c62828;">PUTS</th>
+                </tr>
 
-                <th>IV</th>
-                <th>LTP</th>
-                <th>Chg OI</th>
-                <th>OI</th>
-            </tr>
-        </thead>
+                <tr>
+                    <th>OI</th>
+                    <th>Chg OI</th>
+                    <th>LTP</th>
+                    <th>IV</th>
+                    <th></th>
+                    <th>IV</th>
+                    <th>LTP</th>
+                    <th>Chg OI</th>
+                    <th>OI</th>
+                </tr>
+            </thead>
 
-        <tbody id="option-table-body"></tbody>
-    </table>
+            <tbody id="option-table-body">
+                <tr>
+                    <td colspan="9">Loading option chain...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
 </div>
 
-
 <script>
+
+const API_URL =
+    "https://oistrikex.com/api/Index/call-put?category=Nifty&expiry=22-Sep-2026";
+
+
+function showStatus(message, type) {
+
+    const status = document.getElementById("status-message");
+
+    status.className = type;
+    status.textContent = message;
+
+}
+
+
+function getValue(obj, property) {
+
+    if (!obj || obj[property] === undefined || obj[property] === null) {
+        return "-";
+    }
+
+    const value = obj[property];
+
+    if (typeof value === "object" && value !== null) {
+        return value.value ?? "-";
+    }
+
+    return value;
+}
+
+
+function addCell(row, value, className) {
+
+    const cell = document.createElement("td");
+
+    cell.className = className;
+    cell.textContent = value ?? "-";
+
+    row.appendChild(cell);
+
+}
+
+
 async function loadOptionChain() {
 
-    const url = "https://oistrikex.com/api/Index/call-put?category=Nifty&expiry=22-Sep-2026";
+    const tbody = document.getElementById("option-table-body");
 
-        const res = await fetch(url);
-        const jsonData = await res.json();
+    try {
 
-        const data = jsonData.data; // Your "data" array
-        const tbody = document.getElementById("option-table-body");
+        showStatus("Loading NIFTY option chain...", "loading");
+
         tbody.innerHTML = "";
+
+        console.log("Calling API:", API_URL);
+
+        const response = await fetch(API_URL, {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        });
+
+        console.log("HTTP Status:", response.status);
+
+        // Read response as text first so we can inspect errors too.
+        const responseText = await response.text();
+
+        console.log("Raw API Response:", responseText);
+
+        if (!response.ok) {
+
+            throw new Error(
+                "HTTP " + response.status +
+                " " + response.statusText +
+                "\nAPI Response: " + responseText
+            );
+
+        }
+
+        let jsonData;
+
+        try {
+
+            jsonData = JSON.parse(responseText);
+
+        } catch (parseError) {
+
+            throw new Error(
+                "API returned invalid JSON.\nResponse: " + responseText
+            );
+
+        }
+
+        console.log("Parsed API Data:", jsonData);
+
+        const data = jsonData.data;
+
+        if (!Array.isArray(data)) {
+
+            throw new Error(
+                "API response does not contain a valid data array."
+            );
+
+        }
+
+        if (data.length === 0) {
+
+            showStatus("No option-chain records found.", "success");
+
+            tbody.innerHTML =
+                '<tr><td colspan="9">No data available</td></tr>';
+
+            return;
+
+        }
 
         data.forEach(item => {
 
-            const strike = item.strike.value;
-
-            const call = item.OptionsData.call;
-            const put = item.OptionsData.put;
-
             const row = document.createElement("tr");
 
-            row.innerHTML = `
-                <td class="call">${call.oi_lakh.value}</td>
-                <td class="call">${call.oi_chg.value}</td>
-                <td class="call">${call.ltp.value}</td>
-                <td class="call">${call.iV}</td>
+            const strike = getValue(item, "strike");
 
-                <td class="strike">${strike}</td>
+            const options = item.OptionsData || {};
 
-                <td class="put">${put.iV}</td>
-                <td class="put">${put.ltp.value}</td>
-                <td class="put">${put.oi_chg.value}</td>
-                <td class="put">${put.oi_lakh.value}</td>
-            `;
+            const call = options.call || {};
+            const put = options.put || {};
+
+            // CALLS
+            addCell(row, getValue(call, "oi_lakh"), "call");
+            addCell(row, getValue(call, "oi_chg"), "call");
+            addCell(row, getValue(call, "ltp"), "call");
+            addCell(row, call.iV ?? "-", "call");
+
+            // STRIKE
+            addCell(row, strike, "strike");
+
+            // PUTS
+            addCell(row, put.iV ?? "-", "put");
+            addCell(row, getValue(put, "ltp"), "put");
+            addCell(row, getValue(put, "oi_chg"), "put");
+            addCell(row, getValue(put, "oi_lakh"), "put");
 
             tbody.appendChild(row);
+
         });
 
-    
+        showStatus(
+            "Option chain loaded successfully. Total records: " + data.length,
+            "success"
+        );
+
+    } catch (error) {
+
+        console.error("Option Chain API Error:", error);
+
+        showStatus(
+            "Unable to load option chain.\n" + error.message,
+            "error"
+        );
+
+        tbody.innerHTML =
+            '<tr><td colspan="9">Unable to load data. Check the error above.</td></tr>';
+
+    }
+
 }
 
-loadOptionChain();
+
+// Load option chain when page opens.
+document.addEventListener("DOMContentLoaded", loadOptionChain);
+
 </script>
 
 </body>
 </html>
+```
