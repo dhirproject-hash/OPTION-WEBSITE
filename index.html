@@ -507,45 +507,47 @@
   }
 
   // ---------- 3) call-put -> chain ----------
-  var METRICS = {
-    oi:     ['oi', 'openInterest'],
-    chgOI:  ['chgOI', 'changeInOI', 'changeInOpenInterest', 'oiChange', 'oiChg', 'chngInOI', 'changeOI'],
-    vol:    ['volume', 'vol', 'totalTradedVolume', 'totalVolume'],
-    iv:     ['iv', 'impliedVolatility'],
-    ltp:    ['ltp', 'lastPrice', 'price', 'lastTradedPrice'],
-    pchg:   ['change', 'priceChange', 'pChange', 'chg', 'ltpChange', 'netChange']
-  };
-  function sideValue(row, nested, prefixes, metric){
-    var names = METRICS[metric], cands = [];
-    if(nested){
-      var v = num(pick(nested, names));
-      if(v !== null) return v;
-    }
-    prefixes.forEach(function(p){
-      names.forEach(function(n){ cands.push(p + n); cands.push(n + p); });
-    });
-    return num(pick(row, cands));
-  }
+  // every numeric field arrives as {colorCode, value:"..."}
+  function val(x){ return (x && typeof x === 'object' && 'value' in x) ? x.value : x; }
   function mapRow(r){
-    var strike = num(pick(r, ['strikePrice', 'strike', 'strike_price']));
-    if(strike === null) return null;
-    var ce = pick(r, ['CE', 'call', 'calls', 'callData']);
-    var pe = pick(r, ['PE', 'put', 'puts', 'putData']);
-    if(typeof ce !== 'object') ce = null;
-    if(typeof pe !== 'object') pe = null;
-    var out = {strike: strike};
-    ['oi', 'chgOI', 'vol', 'iv', 'ltp', 'pchg'].forEach(function(m){
-      out['call_' + m] = sideValue(r, ce, ['call', 'ce'], m);
-      out['put_'  + m] = sideValue(r, pe, ['put', 'pe'], m);
+    var strike = num(val(pick(r, ['strike'])));
+    if(strike === null) return null;                 // skips the "Total" row
+    var od = pick(r, ['OptionsData']) || {};
+    var out = {strike: strike, isSpot: false};
+    [['call', 'call_'], ['put', 'put_']].forEach(function(p){
+      var s = pick(od, [p[0]]) || {}, k = p[1];
+      out[k + 'oi']    = num(val(pick(s, ['oi_lakh', 'oi'])));
+      out[k + 'chgOI'] = num(val(pick(s, ['oi_chg'])));
+      out[k + 'ltp']   = num(val(pick(s, ['ltp'])));
+      out[k + 'iv']    = num(val(pick(s, ['iV', 'iv'])));
+      out[k + 'vol']   = num(val(pick(s, ['volume', 'vol'])));   // not in this API
+      out[k + 'build'] = val(pick(s, ['buildUP', 'buildup']));
+      if(s.isSpotRow === true) out.isSpot = true;
     });
     return out;
   }
-  function buildup(chgOI, pchg){
-    if(chgOI === null || pchg === null) return null;
-    if(chgOI >= 0 && pchg >= 0) return {cls:'long-b',  label:'Long buildup'};
-    if(chgOI >= 0 && pchg <  0) return {cls:'short-b', label:'Short buildup'};
-    if(chgOI <  0 && pchg >= 0) return {cls:'short-u', label:'Short covering'};
-    return {cls:'long-u', label:'Long unwind'};
+  // the API's own "Total" row (oi_lakh is the absolute OI here)
+  function extractTotals(raw){
+    for(var i = 0; i < raw.length; i++){
+      var s = val(pick(raw[i], ['strike']));
+      if(String(s).toLowerCase() === 'total'){
+        var od = pick(raw[i], ['OptionsData']) || {};
+        var c = pick(od, ['call']) || {}, p = pick(od, ['put']) || {};
+        return {
+          callOI: (num(val(pick(c, ['oi_lakh']))) || 0) * 1e5,
+          putOI:  (num(val(pick(p, ['oi_lakh']))) || 0) * 1e5
+        };
+      }
+    }
+    return null;
+  }
+  function buildupTag(label){
+    if(!label) return null;
+    var t = String(label).toLowerCase();
+    var cls = (t.indexOf('long') > -1 && t.indexOf('build') > -1) ? 'long-b'
+            : (t.indexOf('short') > -1 && t.indexOf('build') > -1) ? 'short-b'
+            : (t.indexOf('cover') > -1) ? 'short-u' : 'long-u';
+    return {cls: cls, label: label};
   }
   function maxPain(rows){
     var best = null, bestVal = Infinity;
@@ -578,7 +580,7 @@
       var spot = null;
       if(!Array.isArray(json)) spot = num(pick(json, ['underlyingValue', 'spotPrice', 'spot', 'underlying', 'indexValue']));
       if(spot === null) spot = num(pick(raw[0], ['underlyingValue', 'spotPrice', 'spot', 'underlying']));
-      renderChain(rows, spot);
+      renderChain(rows, spot, extractTotals(raw));
       var t = new Date().toLocaleTimeString('en-IN');
       setStatus(mode === 'live' ? 'Updated ' + t + ' \u00b7 refreshes every ' + (REFRESH_MS/1000) + 's' : '');
     }).catch(function(err){
@@ -587,10 +589,13 @@
     });
   }
 
-  function renderChain(rows, spot){
+  function renderChain(rows, spot, totals){
     // ATM strike
-    var atmIdx = 0;
-    if(spot !== null){
+    var atmIdx = 0, flagged = -1;
+    rows.forEach(function(r, i){ if(r.isSpot) flagged = i; });
+    if(flagged !== -1){
+      atmIdx = flagged;
+    } else if(spot !== null){
       rows.forEach(function(r, i){ if(Math.abs(r.strike - spot) < Math.abs(rows[atmIdx].strike - spot)) atmIdx = i; });
     } else {
       var bestDiff = Infinity;
@@ -611,7 +616,7 @@
     bodyEl.innerHTML = '';
     shown.forEach(function(r){
       var callITM = r.strike < atm, putITM = r.strike > atm;
-      var cb = buildup(r.call_chgOI, r.call_pchg), pb = buildup(r.put_chgOI, r.put_pchg);
+      var cb = buildupTag(r.call_build), pb = buildupTag(r.put_build);
       var cw = Math.max(4, ((r.call_oi || 0) / maxOI) * 100);
       var pw = Math.max(4, ((r.put_oi  || 0) / maxOI) * 100);
       var tr = document.createElement('tr');
@@ -638,15 +643,16 @@
       bodyEl.appendChild(tr);
     });
 
-    renderSummary(rows, spot);
+    renderSummary(rows, spot, totals, atm);
   }
 
-  function renderSummary(rows, spot){
+  function renderSummary(rows, spot, totals, atm){
     var cOI = 0, pOI = 0, cV = 0, pV = 0;
     rows.forEach(function(r){
       cOI += r.call_oi || 0; pOI += r.put_oi || 0;
       cV  += r.call_vol || 0; pV  += r.put_vol || 0;
     });
+    if(totals){ if(totals.callOI) cOI = totals.callOI; if(totals.putOI) pOI = totals.putOI; }
     function pcr(p, c){ return c > 0 ? (p / c) : null; }
     function cr(n){ return (n / 1e7).toFixed(2) + ' Cr'; }
     var oiPCR = pcr(pOI, cOI), volPCR = pcr(pV, cV);
@@ -667,9 +673,16 @@
     document.querySelector('#totalVol').closest('.summary-card').querySelector('.seg-call').style.width = (cV / vTot * 100) + '%';
     document.querySelector('#totalVol').closest('.summary-card').querySelector('.seg-put').style.width  = (pV / vTot * 100) + '%';
 
+    if(!(cV + pV)){ ['totalVol', 'volCallCr', 'volPutCr', 'volPCR'].forEach(function(id){ $(id).textContent = '\u2014'; }); }
+
     // ticker strip
-    $('spotLabel').textContent = 'Spot \u2014 ' + symbolEl.value;
-    $('spotVal').textContent = spot === null ? '\u2014' : spot.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+    if(spot !== null){
+      $('spotLabel').textContent = 'Spot \u2014 ' + symbolEl.value;
+      $('spotVal').textContent = spot.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+    } else {
+      $('spotLabel').textContent = 'ATM strike \u2014 ' + symbolEl.value;
+      $('spotVal').textContent = fmt(atm);
+    }
     $('spotChg').textContent = '';
     $('pcrVal').textContent = oiPCR === null ? '\u2014' : oiPCR.toFixed(2);
     var tag = '';
@@ -677,7 +690,8 @@
     $('pcrTag').textContent = tag;
     var mp = maxPain(rows);
     $('maxPainVal').textContent = mp === null ? '\u2014' : fmt(mp);
-    $('maxPainSub').textContent = (mp !== null && spot !== null) ? Math.round(Math.abs(mp - spot)) + ' pts from spot' : '';
+    var ref = spot !== null ? spot : atm;
+    $('maxPainSub').textContent = mp !== null ? Math.round(Math.abs(mp - ref)) + (spot !== null ? ' pts from spot' : ' pts from ATM') : '';
   }
 
   // ---------- wiring ----------
