@@ -380,7 +380,7 @@
 </div>
 
 <footer class="site">
-  Made in India · Live data via oistrikex.com. Charts styled in the spirit of TradingView.
+  Made in India · Live data via oistrikex.com (build 4). Charts styled in the spirit of TradingView.
 </footer>
 
 <script>
@@ -510,7 +510,12 @@
   // every numeric field arrives as {colorCode, value:"..."}
   function val(x){ return (x && typeof x === 'object' && 'value' in x) ? x.value : x; }
   function mapRow(r){
-    var strike = num(val(pick(r, ['strike'])));
+    var sk = pick(r, ['strike', 'strikePrice']);
+    var strike = num(val(sk));
+    if(strike === null && sk && typeof sk === 'object'){
+      var inner = pick(sk, ['value', 'strike', 'strikePrice']);
+      strike = num(inner);
+    }
     if(strike === null) return null;                 // skips the "Total" row
     var od = pick(r, ['OptionsData']) || {};
     var out = {strike: strike, isSpot: false};
@@ -575,14 +580,14 @@
       var rows = raw.map(mapRow).filter(Boolean).sort(function(a, b){ return a.strike - b.strike; });
       if(!rows.length){
         var keys = raw[0] && typeof raw[0] === 'object' ? Object.keys(raw[0]).join(', ') : '(no records)';
-        throw new Error('Could not find strike data in the call-put response. Fields seen: ' + keys);
+        throw new Error('Could not read strikes (build 4). Fields seen: ' + keys + ' | first record: ' + JSON.stringify(raw[0]).slice(0, 300));
       }
       var spot = null;
       if(!Array.isArray(json)) spot = num(pick(json, ['underlyingValue', 'spotPrice', 'spot', 'underlying', 'indexValue']));
       if(spot === null) spot = num(pick(raw[0], ['underlyingValue', 'spotPrice', 'spot', 'underlying']));
       renderChain(rows, spot, extractTotals(raw));
       var t = new Date().toLocaleTimeString('en-IN');
-      setStatus(mode === 'live' ? 'Updated ' + t + ' \u00b7 refreshes every ' + (REFRESH_MS/1000) + 's' : '');
+      setStatus(mode === 'live' ? 'Updated ' + t + ' \u00b7 page refreshes every ' + (REFRESH_MS/1000) + 's' : '');
     }).catch(function(err){
       if(id !== chainReq) return;
       setStatus('Could not load option chain: ' + err.message, true);
@@ -694,12 +699,35 @@
     $('maxPainSub').textContent = mp !== null ? Math.round(Math.abs(mp - ref)) + (spot !== null ? ' pts from spot' : ' pts from ATM') : '';
   }
 
+  // ---------- keep position + selections across the 30s page refresh ----------
+  var STATE_KEY = 'optionChainState';
+  var tableScroll = document.querySelector('.table-scroll');
+  try { if('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch(e){}
+  function saveState(){
+    try {
+      sessionStorage.setItem(STATE_KEY, JSON.stringify({
+        symbol: symbolEl.value, expiry: expiryEl.value, mode: mode,
+        x: window.pageXOffset || 0, y: window.pageYOffset || 0,
+        tx: tableScroll ? tableScroll.scrollLeft : 0
+      }));
+    } catch(e){}
+  }
+  function readState(){
+    try { return JSON.parse(sessionStorage.getItem(STATE_KEY) || 'null'); } catch(e){ return null; }
+  }
+  function hasOption(sel, v){
+    for(var i = 0; i < sel.options.length; i++){ if(sel.options[i].value === v) return true; }
+    return false;
+  }
+  window.addEventListener('pagehide', saveState);
+  window.addEventListener('beforeunload', saveState);
+
   // ---------- wiring ----------
   function startRefresh(){
     stopRefresh();
-    refreshTimer = setInterval(loadChain, REFRESH_MS);
+    refreshTimer = setTimeout(function(){ saveState(); location.reload(); }, REFRESH_MS);
   }
-  function stopRefresh(){ if(refreshTimer){ clearInterval(refreshTimer); refreshTimer = null; } }
+  function stopRefresh(){ if(refreshTimer){ clearTimeout(refreshTimer); refreshTimer = null; } }
 
   var toggleBtns = document.querySelectorAll('#modeToggle button');
   var histDate = $('histDate');
@@ -722,10 +750,30 @@
   expiryEl.addEventListener('change', loadChain);
 
   // initial load: symbols -> expiries -> chain
+  var saved = readState();
   loadSymbols()
-    .then(loadExpiries)
-    .then(loadChain)
-    .then(function(){ if(mode === 'live') startRefresh(); })
+    .then(function(){
+      if(saved && saved.symbol && hasOption(symbolEl, saved.symbol)) symbolEl.value = saved.symbol;
+      return loadExpiries();
+    })
+    .then(function(){
+      if(saved && saved.expiry && hasOption(expiryEl, saved.expiry)) expiryEl.value = saved.expiry;
+      return loadChain();
+    })
+    .then(function(){
+      if(saved){
+        requestAnimationFrame(function(){
+          window.scrollTo(saved.x || 0, saved.y || 0);
+          if(tableScroll) tableScroll.scrollLeft = saved.tx || 0;
+        });
+        if(saved.mode && saved.mode !== 'live'){
+          var b = document.querySelector('#modeToggle button[data-mode="' + saved.mode + '"]');
+          if(b) b.click();
+          return;
+        }
+      }
+      if(mode === 'live') startRefresh();
+    })
     .catch(function(err){
       setStatus('Could not load data: ' + err.message + ' (if this mentions a network/CORS error, the API must allow requests from this page\u2019s origin)', true);
     });
