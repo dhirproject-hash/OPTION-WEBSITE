@@ -1,346 +1,721 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Option Chain</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Live Option Chain — Nifty, BankNifty &amp; F&amp;O | Calmly</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F3F7F6;
+    --surface:#FFFFFF;
+    --surface-alt:#EAF2F0;
+    --atm-band:#E4F1EC;
+    --ink:#1E2E2B;
+    --ink-muted:#6E8583;
+    --ink-faint:#9BB0AD;
+    --teal:#3C8C82;
+    --teal-deep:#2C6B63;
+    --teal-soft:#DCEEE9;
+    --coral:#C1786A;
+    --coral-soft:#F5E4DF;
+    --line:#DCE7E4;
+    --gold:#B99348;
+    --radius:14px;
+    --shadow: 0 1px 2px rgba(30,46,43,0.04), 0 6px 20px -8px rgba(30,46,43,0.10);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1100px 520px at 12% -8%, #EAF4F1 0%, transparent 60%),
+      radial-gradient(900px 480px at 100% 0%, #F0F6EF 0%, transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  ::selection{background:var(--teal-soft); color:var(--teal-deep);}
+  a{color:inherit;}
 
-    <style>
-        body {
-            margin: 0;
-            padding: 0;
-            font-family: -apple-system, Segoe UI, Roboto, sans-serif;
-            background: #f7f9fc;
-            color: #333;
-        }
+  /* ---------- Header ---------- */
+  header.site{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 28px;
+    border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,0.7);
+    backdrop-filter: blur(10px);
+    position:sticky; top:0; z-index:40;
+  }
+  .brand{
+    display:flex; align-items:center; gap:10px;
+    font-family:'Fraunces', serif; font-weight:600; font-size:19px;
+    letter-spacing:0.2px;
+  }
+  .brand .mark{
+    width:26px; height:26px; border-radius:8px;
+    background:linear-gradient(155deg, var(--teal) 0%, var(--teal-deep) 100%);
+    display:inline-flex; align-items:center; justify-content:center;
+    box-shadow: var(--shadow);
+  }
+  .brand .mark svg{width:14px;height:14px;}
+  nav.top{
+    display:flex; gap:26px; font-size:14px; color:var(--ink-muted);
+    font-weight:500;
+  }
+  nav.top a{ text-decoration:none; transition:color .15s ease; }
+  nav.top a:hover{ color:var(--teal-deep); }
+  nav.top a.active{ color:var(--teal-deep); }
+  .signin{
+    font-size:13.5px; font-weight:600; color:var(--surface);
+    background:var(--teal-deep); padding:9px 16px; border-radius:999px;
+    border:none; cursor:pointer; letter-spacing:0.2px;
+  }
+  @media (max-width:840px){ nav.top{display:none;} }
 
-        header {
-            background: #1a237e;
-            color: white;
-            padding: 1rem 2rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
+  /* ---------- Summary (Total OI / Total Volume) ---------- */
+  .summary-wrap{
+    max-width:1180px; margin:0 auto; padding:0 28px 20px;
+  }
+  .summary-grid{
+    display:grid; grid-template-columns:1fr 1fr; gap:16px;
+  }
+  @media (max-width:760px){ .summary-grid{ grid-template-columns:1fr; } }
+  .summary-card{
+    background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+    padding:18px 20px 16px; box-shadow:var(--shadow);
+  }
+  .summary-top{
+    display:flex; align-items:baseline; justify-content:space-between; margin-bottom:14px;
+  }
+  .summary-top .title{ font-family:'Fraunces', serif; font-size:16px; font-weight:500; color:var(--ink); }
+  .summary-top .total{ font-family:'IBM Plex Mono', monospace; font-size:21px; font-weight:600; color:var(--ink); }
+  .summary-cp-labels{
+    display:flex; justify-content:space-between; font-size:11px; font-weight:700;
+    letter-spacing:.05em; text-transform:uppercase; color:var(--ink-faint); margin-bottom:6px;
+  }
+  .summary-cp-labels .call{ color:var(--teal-deep); }
+  .summary-cp-labels .put{ color:var(--coral); }
+  .summary-bar{
+    display:flex; height:8px; border-radius:999px; overflow:hidden; background:var(--line);
+  }
+  .summary-bar .seg-call{ background:var(--teal-soft); }
+  .summary-bar .seg-put{ background:var(--coral-soft); }
+  .summary-foot{
+    display:flex; justify-content:space-between; align-items:center; margin-top:10px;
+    font-family:'IBM Plex Mono', monospace; font-size:12.5px; color:var(--ink-muted);
+  }
+  .summary-foot .pcr-mid{ font-weight:600; color:var(--ink); }
 
-        .logo {
-            font-size: 1.4rem;
-            font-weight: 700;
-        }
+  /* ---------- Controls ---------- */
+  .controls-wrap{ max-width:1180px; margin:26px auto 0; padding:0 28px; }
+  .controls{
+    display:flex; flex-wrap:wrap; align-items:center; gap:12px;
+    background:var(--surface); border:1px solid var(--line);
+    padding:14px 16px; border-radius:var(--radius); box-shadow:var(--shadow);
+  }
+  .field{ display:flex; flex-direction:column; gap:4px; }
+  .field label{ font-size:11px; color:var(--ink-faint); font-weight:600; letter-spacing:.04em; text-transform:uppercase; }
+  select{
+    appearance:none; -webkit-appearance:none;
+    background:var(--surface) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="6"><path d="M0 0l5 6 5-6z" fill="%236E8583"/></svg>') no-repeat right 12px center;
+    border:1px solid var(--line); border-radius:9px; padding:9px 34px 9px 12px;
+    font-family:'IBM Plex Mono', monospace; font-size:13.5px; font-weight:500; color:var(--ink);
+    min-width:150px; cursor:pointer;
+  }
+  select:focus, .toggle button:focus-visible, .signin:focus-visible, .tabbtn:focus-visible{
+    outline:2px solid var(--teal); outline-offset:2px;
+  }
+  .spacer{ flex:1; }
+  .toggle{
+    display:flex; background:var(--surface-alt); border-radius:999px; padding:3px; gap:2px;
+  }
+  .toggle button{
+    border:none; background:transparent; padding:8px 16px; border-radius:999px;
+    font-size:13px; font-weight:600; color:var(--ink-muted); cursor:pointer;
+    display:flex; align-items:center; gap:6px; transition: all .18s ease;
+  }
+  .toggle button.active{ background:var(--surface); color:var(--teal-deep); box-shadow:var(--shadow); }
+  .dot-live{ width:7px; height:7px; border-radius:50%; background:var(--teal); }
+  .dot-live.pulse{ animation:pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1; box-shadow:0 0 0 0 rgba(60,140,130,.45);} 50%{opacity:.7; box-shadow:0 0 0 5px rgba(60,140,130,0);} }
+  .hist-date{
+    border:1px solid var(--line); border-radius:9px; padding:9px 12px;
+    font-family:'IBM Plex Mono', monospace; font-size:13px; color:var(--ink); background:var(--surface);
+    display:none;
+  }
+  .hist-date.show{ display:inline-block; }
 
-        .logo span {
-            color: #90caf9;
-        }
+  /* ---------- Ticker strip ---------- */
+  .ticker-wrap{ max-width:1180px; margin:16px auto 0; padding:0 28px; }
+  .ticker{
+    display:grid; grid-template-columns:repeat(5,1fr); gap:12px;
+  }
+  @media (max-width:900px){ .ticker{ grid-template-columns:repeat(2,1fr);} }
+  .tick{
+    background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+    padding:14px 16px; box-shadow:var(--shadow);
+  }
+  .tick .label{ font-size:11px; color:var(--ink-faint); font-weight:600; letter-spacing:.05em; text-transform:uppercase; margin-bottom:6px; }
+  .tick .val{ font-family:'IBM Plex Mono', monospace; font-size:20px; font-weight:600; color:var(--ink); }
+  .tick .chg{ font-family:'IBM Plex Mono', monospace; font-size:12.5px; font-weight:600; margin-top:3px; }
+  .up{ color:var(--teal-deep); }
+  .down{ color:var(--coral); }
 
-        nav ul {
-            display: flex;
-            gap: 20px;
-            list-style: none;
-        }
+  /* ---------- Chain ---------- */
+  .chain-wrap{ max-width:1180px; margin:22px auto 60px; padding:0 28px; }
+  .chain-card{
+    background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); overflow:hidden;
+  }
+  .chain-headline{
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+    padding:16px 20px; border-bottom:1px solid var(--line);
+  }
+  .chain-headline .title{ font-family:'Fraunces', serif; font-size:17px; font-weight:500; }
+  .legend{ display:flex; gap:16px; font-size:12px; color:var(--ink-muted); }
+  .legend .sw{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  .sw.itm{ background:var(--teal-soft); border:1px solid var(--teal); }
+  .sw.atm{ background:var(--gold); opacity:.6; }
 
-        nav a {
-            color: #fff;
-            text-decoration: none;
-        }
+  .table-scroll{ overflow-x:auto; }
+  table{ width:100%; border-collapse:collapse; min-width:980px; }
+  thead th{
+    position:sticky; top:0; background:var(--surface-alt);
+    font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; font-weight:700;
+    color:var(--ink-muted); padding:10px 8px; text-align:center; border-bottom:1px solid var(--line);
+    white-space:nowrap;
+  }
+  thead tr.group th{
+    background:var(--surface); font-size:11px; padding:10px 8px 4px; color:var(--ink-faint);
+  }
+  th.calls-head{ color:var(--teal-deep); }
+  th.puts-head{ color:var(--coral); }
+  tbody td{
+    font-family:'IBM Plex Mono', monospace; font-size:12.5px; text-align:center;
+    padding:9px 8px; border-bottom:1px solid var(--line); color:var(--ink); white-space:nowrap;
+  }
+  tbody tr:hover td{ background:#F6FAF9; }
+  td.strike{
+    font-family:'Inter',sans-serif; font-weight:700; font-size:13px; color:var(--ink);
+    background:var(--surface-alt);
+  }
+  tr.atm td{ background:var(--atm-band); }
+  tr.atm td.strike{ background:#DFF0E8; color:var(--teal-deep); position:relative; }
+  tr.atm td.strike::before{
+    content:'ATM'; position:absolute; top:-1px; left:50%; transform:translate(-50%,-100%);
+    font-size:9px; letter-spacing:.06em; color:var(--gold); font-weight:700; font-family:'Inter',sans-serif;
+  }
+  td.itm-c{ background:var(--teal-soft); }
+  td.itm-p{ background:var(--coral-soft); }
+  td.oi-bar{ position:relative; }
+  .bar{
+    position:absolute; top:6px; bottom:6px; border-radius:4px; opacity:.55;
+  }
+  .bar.c{ right:2px; background:var(--teal); }
+  .bar.p{ left:2px; background:var(--coral); }
+  td.oi-bar span{ position:relative; z-index:1; }
+  td.pos{ color:var(--teal-deep); font-weight:600; }
+  td.neg{ color:var(--coral); font-weight:600; }
+  .buildup{
+    font-family:'Inter',sans-serif; font-weight:600; font-size:10.5px; padding:3px 7px;
+    border-radius:999px; display:inline-block;
+  }
+  .buildup.long-b{ background:var(--teal-soft); color:var(--teal-deep); }
+  .buildup.short-b{ background:var(--coral-soft); color:var(--coral); }
+  .buildup.long-u{ background:#F1EADD; color:var(--gold); }
+  .buildup.short-u{ background:#EFF3F2; color:var(--ink-muted); }
 
-        .container {
-            max-width: 1300px;
-            margin: auto;
-            padding: 2rem;
-        }
+  .status{
+    display:none; padding:10px 20px; font-size:12.5px; color:var(--ink-muted);
+    border-bottom:1px solid var(--line); background:var(--surface-alt);
+  }
+  .status.error{ color:var(--coral); background:var(--coral-soft); }
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: white;
-        }
-
-        th {
-            background: #eef1f7;
-            padding: 10px 8px;
-            text-transform: uppercase;
-        }
-
-        td {
-            padding: 8px;
-            text-align: center;
-            border-bottom: 1px solid #eee;
-        }
-
-        .call {
-            background: #e8f5e9;
-        }
-
-        .put {
-            background: #ffebee;
-        }
-
-        .strike {
-            background: #e8eaf6;
-            font-weight: bold;
-        }
-
-        tr:hover td {
-            background: #f3f6ff;
-        }
-
-        #status-message {
-            padding: 12px;
-            margin-bottom: 15px;
-            border-radius: 5px;
-            display: none;
-        }
-
-        .loading {
-            display: block !important;
-            background: #e3f2fd;
-            color: #1565c0;
-        }
-
-        .error {
-            display: block !important;
-            background: #ffebee;
-            color: #c62828;
-            white-space: pre-wrap;
-        }
-
-        .success {
-            display: block !important;
-            background: #e8f5e9;
-            color: #2e7d32;
-        }
-
-        .table-wrapper {
-            overflow-x: auto;
-        }
-    </style>
+  footer.site{
+    max-width:1180px; margin:0 auto; padding:20px 28px 40px;
+    color:var(--ink-faint); font-size:12.5px; text-align:center;
+  }
+</style>
 </head>
-
 <body>
 
-<header>
-    <div class="logo">Options<span>Analyst</span></div>
-
-    <nav>
-        <ul>
-            <li><a href="index.html">Dashboard</a></li>
-            <li><a href="option-chain.html">Option Chain</a></li>
-        </ul>
-    </nav>
+<header class="site">
+  <div class="brand">
+    <span class="mark">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 17 L10 9 L14 13 L20 5" stroke="#F3F7F6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+    Calmly
+  </div>
+  <nav class="top">
+    <a href="#">Strategy Builder</a>
+    <a href="#">Simulator</a>
+    <a href="#" class="active">Option Chain</a>
+    <a href="#">Historical Chart</a>
+  </nav>
+  <button class="signin">Sign in</button>
 </header>
 
-<div class="container">
-
-    <h2>NIFTY Weekly Option Chain</h2>
-
-    <div id="status-message"></div>
-
-    <div class="table-wrapper">
-        <table>
-            <thead>
-                <tr>
-                    <th colspan="4" style="color:#2e7d32;">CALLS</th>
-                    <th>Strike</th>
-                    <th colspan="4" style="color:#c62828;">PUTS</th>
-                </tr>
-
-                <tr>
-                    <th>OI</th>
-                    <th>Chg OI</th>
-                    <th>LTP</th>
-                    <th>IV</th>
-                    <th></th>
-                    <th>IV</th>
-                    <th>LTP</th>
-                    <th>Chg OI</th>
-                    <th>OI</th>
-                </tr>
-            </thead>
-
-            <tbody id="option-table-body">
-                <tr>
-                    <td colspan="9">Loading option chain...</td>
-                </tr>
-            </tbody>
-        </table>
+<div class="controls-wrap">
+  <div class="controls">
+    <div class="field">
+      <label for="symbol">Symbol</label>
+      <select id="symbol"><option>Loading…</option></select>
     </div>
-
+    <div class="field">
+      <label for="expiry">Expiry</label>
+      <select id="expiry"><option>Loading…</option></select>
+    </div>
+    <div class="spacer"></div>
+    <input type="date" class="hist-date" id="histDate" value="2026-08-11">
+    <div class="toggle" id="modeToggle">
+      <button class="active" data-mode="live"><span class="dot-live pulse"></span>Live</button>
+      <button data-mode="historical">Historical</button>
+      <button data-mode="prevday">Prev Day</button>
+    </div>
+  </div>
 </div>
 
+<div class="ticker-wrap">
+  <div class="ticker">
+    <div class="tick">
+      <div class="label" id="spotLabel">Spot</div>
+      <div class="val" id="spotVal">—</div>
+      <div class="chg" id="spotChg"></div>
+    </div>
+    <div class="tick">
+      <div class="label">Future — Near month</div>
+      <div class="val" id="futVal">—</div>
+      <div class="chg" id="futChg"></div>
+    </div>
+    <div class="tick">
+      <div class="label">India VIX</div>
+      <div class="val" id="vixVal">—</div>
+      <div class="chg" id="vixChg"></div>
+    </div>
+    <div class="tick">
+      <div class="label">PCR (OI)</div>
+      <div class="val" id="pcrVal">—</div>
+      <div class="chg" id="pcrTag" style="color:var(--ink-muted)"></div>
+    </div>
+    <div class="tick">
+      <div class="label">Max Pain</div>
+      <div class="val" id="maxPainVal">—</div>
+      <div class="chg" id="maxPainSub" style="color:var(--ink-muted)"></div>
+    </div>
+  </div>
+</div>
+
+<div class="chain-wrap">
+  <div class="chain-card">
+    <div class="chain-headline">
+      <div class="title">Loading…</div>
+      <div class="legend">
+        <span><i class="sw itm"></i>In the money</span>
+        <span><i class="sw atm"></i>ATM strike</span>
+      </div>
+    </div>
+    <div class="status" id="status"></div>
+    <div class="table-scroll">
+      <table id="chainTable">
+        <thead>
+          <tr class="group">
+            <th colspan="6" class="calls-head">Calls</th>
+            <th></th>
+            <th colspan="6" class="puts-head">Puts</th>
+          </tr>
+          <tr>
+            <th class="calls-head">Buildup</th>
+            <th class="calls-head">IV</th>
+            <th class="calls-head">Volume</th>
+            <th class="calls-head">Chg OI</th>
+            <th class="calls-head">OI</th>
+            <th class="calls-head">LTP</th>
+            <th>Strike</th>
+            <th class="puts-head">LTP</th>
+            <th class="puts-head">OI</th>
+            <th class="puts-head">Chg OI</th>
+            <th class="puts-head">Volume</th>
+            <th class="puts-head">IV</th>
+            <th class="puts-head">Buildup</th>
+          </tr>
+        </thead>
+        <tbody id="chainBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="summary-wrap">
+  <div class="summary-grid">
+    <div class="summary-card">
+      <div class="summary-top">
+        <div class="title">Total Open Interest</div>
+        <div class="total" id="totalOI">—</div>
+      </div>
+      <div class="summary-cp-labels"><span class="call">Call</span><span class="put">Put</span></div>
+      <div class="summary-bar"><span class="seg-call" style="width:50.8%"></span><span class="seg-put" style="width:49.2%"></span></div>
+      <div class="summary-foot">
+        <span id="oiCallCr">—</span>
+        <span class="pcr-mid">PCR <span id="oiPCR">—</span></span>
+        <span id="oiPutCr">—</span>
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-top">
+        <div class="title">Total Volume</div>
+        <div class="total" id="totalVol">—</div>
+      </div>
+      <div class="summary-cp-labels"><span class="call">Call</span><span class="put">Put</span></div>
+      <div class="summary-bar"><span class="seg-call" style="width:50.9%"></span><span class="seg-put" style="width:49.1%"></span></div>
+      <div class="summary-foot">
+        <span id="volCallCr">—</span>
+        <span class="pcr-mid">PCR <span id="volPCR">—</span></span>
+        <span id="volPutCr">—</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer class="site">
+  Made in India · Live data via oistrikex.com. Charts styled in the spirit of TradingView.
+</footer>
+
 <script>
+(function(){
+  // ---------- API endpoints ----------
+  var API = {
+    symbols: 'https://oistrikex.com/api/symbolmaster',
+    expiry:  'https://oistrikex.com/api/derivatives/expiryDates?index=',
+    chain:   'https://oistrikex.com/api/Index/call-put?category='
+  };
+  var WINDOW_STRIKES = 15;      // strikes shown on each side of ATM
+  var REFRESH_MS = 30000;       // auto refresh in Live mode
 
-const API_URL =
-    "https://oistrikex.com/api/Index/call-put?category=Nifty&expiry=22-Sep-2026";
+  var symbolEl = document.getElementById('symbol');
+  var expiryEl = document.getElementById('expiry');
+  var bodyEl   = document.getElementById('chainBody');
+  var titleEl  = document.querySelector('.chain-headline .title');
+  var statusEl = document.getElementById('status');
+  var mode = 'live';
+  var chainReq = 0, refreshTimer = null;
 
-
-function showStatus(message, type) {
-
-    const status = document.getElementById("status-message");
-
-    status.className = type;
-    status.textContent = message;
-
-}
-
-
-function getValue(obj, property) {
-
-    if (!obj || obj[property] === undefined || obj[property] === null) {
-        return "-";
+  // ---------- helpers ----------
+  function $(id){ return document.getElementById(id); }
+  function fmt(n){ return Number(n).toLocaleString('en-IN'); }
+  function norm(k){ return String(k).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  function num(v){
+    if(v === undefined || v === null || v === '') return null;
+    var n = typeof v === 'number' ? v : parseFloat(String(v).replace(/,/g, ''));
+    return isFinite(n) ? n : null;
+  }
+  // case/underscore-insensitive property lookup
+  function pick(obj, names){
+    if(!obj || typeof obj !== 'object') return undefined;
+    var map = {};
+    Object.keys(obj).forEach(function(k){ map[norm(k)] = obj[k]; });
+    for(var i = 0; i < names.length; i++){
+      var v = map[norm(names[i])];
+      if(v !== undefined && v !== null && v !== '') return v;
     }
-
-    const value = obj[property];
-
-    if (typeof value === "object" && value !== null) {
-        return value.value ?? "-";
+    return undefined;
+  }
+  // find the array of records inside whatever shape the API returns
+  function findArray(json, depth){
+    depth = depth || 0;
+    if(Array.isArray(json)) return json;
+    if(!json || typeof json !== 'object' || depth > 3) return [];
+    var keys = ['data', 'result', 'results', 'records', 'items', 'list', 'rows', 'chain'];
+    for(var i = 0; i < keys.length; i++){
+      var v = pick(json, [keys[i]]);
+      if(v){ var a = findArray(v, depth + 1); if(a.length) return a; }
     }
-
-    return value;
-}
-
-
-function addCell(row, value, className) {
-
-    const cell = document.createElement("td");
-
-    cell.className = className;
-    cell.textContent = value ?? "-";
-
-    row.appendChild(cell);
-
-}
-
-
-async function loadOptionChain() {
-
-    const tbody = document.getElementById("option-table-body");
-
-    try {
-
-        showStatus("Loading NIFTY option chain...", "loading");
-
-        tbody.innerHTML = "";
-
-        console.log("Calling API:", API_URL);
-
-        const response = await fetch(API_URL, {
-            method: "GET",
-            headers: {
-                "Accept": "application/json"
-            }
-        });
-
-        console.log("HTTP Status:", response.status);
-
-        // Read response as text first so we can inspect errors too.
-        const responseText = await response.text();
-
-        console.log("Raw API Response:", responseText);
-
-        if (!response.ok) {
-
-            throw new Error(
-                "HTTP " + response.status +
-                " " + response.statusText +
-                "\nAPI Response: " + responseText
-            );
-
-        }
-
-        let jsonData;
-
-        try {
-
-            jsonData = JSON.parse(responseText);
-
-        } catch (parseError) {
-
-            throw new Error(
-                "API returned invalid JSON.\nResponse: " + responseText
-            );
-
-        }
-
-        console.log("Parsed API Data:", jsonData);
-
-        const data = jsonData.data;
-
-        if (!Array.isArray(data)) {
-
-            throw new Error(
-                "API response does not contain a valid data array."
-            );
-
-        }
-
-        if (data.length === 0) {
-
-            showStatus("No option-chain records found.", "success");
-
-            tbody.innerHTML =
-                '<tr><td colspan="9">No data available</td></tr>';
-
-            return;
-
-        }
-
-        data.forEach(item => {
-
-            const row = document.createElement("tr");
-
-            const strike = getValue(item, "strike");
-
-            const options = item.OptionsData || {};
-
-            const call = options.call || {};
-            const put = options.put || {};
-
-            // CALLS
-            addCell(row, getValue(call, "oi_lakh"), "call");
-            addCell(row, getValue(call, "oi_chg"), "call");
-            addCell(row, getValue(call, "ltp"), "call");
-            addCell(row, call.iV ?? "-", "call");
-
-            // STRIKE
-            addCell(row, strike, "strike");
-
-            // PUTS
-            addCell(row, put.iV ?? "-", "put");
-            addCell(row, getValue(put, "ltp"), "put");
-            addCell(row, getValue(put, "oi_chg"), "put");
-            addCell(row, getValue(put, "oi_lakh"), "put");
-
-            tbody.appendChild(row);
-
-        });
-
-        showStatus(
-            "Option chain loaded successfully. Total records: " + data.length,
-            "success"
-        );
-
-    } catch (error) {
-
-        console.error("Option Chain API Error:", error);
-
-        showStatus(
-            "Unable to load option chain.\n" + error.message,
-            "error"
-        );
-
-        tbody.innerHTML =
-            '<tr><td colspan="9">Unable to load data. Check the error above.</td></tr>';
-
+    var ks = Object.keys(json);
+    for(var j = 0; j < ks.length; j++){
+      var val = json[ks[j]];
+      if(Array.isArray(val)) return val;
     }
+    for(var m = 0; m < ks.length; m++){
+      if(json[ks[m]] && typeof json[ks[m]] === 'object'){
+        var r = findArray(json[ks[m]], depth + 1); if(r.length) return r;
+      }
+    }
+    return [];
+  }
+  function getJSON(url){
+    return fetch(url, {headers:{'Accept':'application/json'}}).then(function(r){
+      if(!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+  function setStatus(msg, isError){
+    statusEl.textContent = msg || '';
+    statusEl.className = 'status' + (isError ? ' error' : '');
+    statusEl.style.display = msg ? 'block' : 'none';
+  }
+  function fillSelect(el, values){
+    el.innerHTML = '';
+    values.forEach(function(v){
+      var o = document.createElement('option');
+      o.value = v; o.textContent = v;
+      el.appendChild(o);
+    });
+  }
+  function setTitle(){
+    titleEl.textContent = (symbolEl.value || '') + (expiryEl.value ? ' \u2014 ' + expiryEl.value + ' expiry' : '');
+  }
 
-}
+  // ---------- 1) symbolmaster -> NSE_SYMBOL ----------
+  function loadSymbols(){
+    setStatus('Loading symbols\u2026');
+    return getJSON(API.symbols).then(function(json){
+      var seen = {}, list = [];
+      findArray(json).forEach(function(item){
+        var s = (typeof item === 'string') ? item : pick(item, ['NSE_SYMBOL']);
+        if(s && !seen[s]){ seen[s] = 1; list.push(String(s)); }
+      });
+      if(!list.length) throw new Error('No NSE_SYMBOL values found in symbolmaster response');
+      var first = ['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY'];
+      list.sort(function(a, b){
+        var ia = first.indexOf(a.toUpperCase()), ib = first.indexOf(b.toUpperCase());
+        if(ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        return a.localeCompare(b);
+      });
+      fillSelect(symbolEl, list);
+      var def = list.filter(function(s){ return s.toUpperCase() === 'NIFTY'; })[0] || list[0];
+      symbolEl.value = def;
+    });
+  }
 
+  // ---------- 2) expiryDates -> expdate ----------
+  function loadExpiries(){
+    var sym = symbolEl.value;
+    setStatus('Loading expiries\u2026');
+    return getJSON(API.expiry + encodeURIComponent(sym)).then(function(json){
+      if(sym !== symbolEl.value) return;
+      var list = [];
+      findArray(json).forEach(function(item){
+        var e = (typeof item === 'string') ? item : pick(item, ['expdate', 'expiryDate', 'expiry']);
+        if(e) list.push(String(e));
+      });
+      if(!list.length) throw new Error('No expdate values found for ' + sym);
+      fillSelect(expiryEl, list);
+      expiryEl.value = list[0];
+    });
+  }
 
-// Load option chain when page opens.
-document.addEventListener("DOMContentLoaded", loadOptionChain);
+  // ---------- 3) call-put -> chain ----------
+  var METRICS = {
+    oi:     ['oi', 'openInterest'],
+    chgOI:  ['chgOI', 'changeInOI', 'changeInOpenInterest', 'oiChange', 'oiChg', 'chngInOI', 'changeOI'],
+    vol:    ['volume', 'vol', 'totalTradedVolume', 'totalVolume'],
+    iv:     ['iv', 'impliedVolatility'],
+    ltp:    ['ltp', 'lastPrice', 'price', 'lastTradedPrice'],
+    pchg:   ['change', 'priceChange', 'pChange', 'chg', 'ltpChange', 'netChange']
+  };
+  function sideValue(row, nested, prefixes, metric){
+    var names = METRICS[metric], cands = [];
+    if(nested){
+      var v = num(pick(nested, names));
+      if(v !== null) return v;
+    }
+    prefixes.forEach(function(p){
+      names.forEach(function(n){ cands.push(p + n); cands.push(n + p); });
+    });
+    return num(pick(row, cands));
+  }
+  function mapRow(r){
+    var strike = num(pick(r, ['strikePrice', 'strike', 'strike_price']));
+    if(strike === null) return null;
+    var ce = pick(r, ['CE', 'call', 'calls', 'callData']);
+    var pe = pick(r, ['PE', 'put', 'puts', 'putData']);
+    if(typeof ce !== 'object') ce = null;
+    if(typeof pe !== 'object') pe = null;
+    var out = {strike: strike};
+    ['oi', 'chgOI', 'vol', 'iv', 'ltp', 'pchg'].forEach(function(m){
+      out['call_' + m] = sideValue(r, ce, ['call', 'ce'], m);
+      out['put_'  + m] = sideValue(r, pe, ['put', 'pe'], m);
+    });
+    return out;
+  }
+  function buildup(chgOI, pchg){
+    if(chgOI === null || pchg === null) return null;
+    if(chgOI >= 0 && pchg >= 0) return {cls:'long-b',  label:'Long buildup'};
+    if(chgOI >= 0 && pchg <  0) return {cls:'short-b', label:'Short buildup'};
+    if(chgOI <  0 && pchg >= 0) return {cls:'short-u', label:'Short covering'};
+    return {cls:'long-u', label:'Long unwind'};
+  }
+  function maxPain(rows){
+    var best = null, bestVal = Infinity;
+    rows.forEach(function(k){
+      var total = 0;
+      rows.forEach(function(s){
+        total += (s.call_oi || 0) * Math.max(0, k.strike - s.strike);
+        total += (s.put_oi  || 0) * Math.max(0, s.strike - k.strike);
+      });
+      if(total < bestVal){ bestVal = total; best = k.strike; }
+    });
+    return best;
+  }
 
+  function loadChain(){
+    var sym = symbolEl.value, exp = expiryEl.value;
+    if(!sym || !exp) return;
+    var id = ++chainReq;
+    setTitle();
+    setStatus('Loading option chain\u2026');
+    var url = API.chain + encodeURIComponent(sym) + '&expiry=' + encodeURIComponent(exp);
+    return getJSON(url).then(function(json){
+      if(id !== chainReq) return;
+      var raw = findArray(json);
+      var rows = raw.map(mapRow).filter(Boolean).sort(function(a, b){ return a.strike - b.strike; });
+      if(!rows.length){
+        var keys = raw[0] && typeof raw[0] === 'object' ? Object.keys(raw[0]).join(', ') : '(no records)';
+        throw new Error('Could not find strike data in the call-put response. Fields seen: ' + keys);
+      }
+      var spot = null;
+      if(!Array.isArray(json)) spot = num(pick(json, ['underlyingValue', 'spotPrice', 'spot', 'underlying', 'indexValue']));
+      if(spot === null) spot = num(pick(raw[0], ['underlyingValue', 'spotPrice', 'spot', 'underlying']));
+      renderChain(rows, spot);
+      var t = new Date().toLocaleTimeString('en-IN');
+      setStatus(mode === 'live' ? 'Updated ' + t + ' \u00b7 refreshes every ' + (REFRESH_MS/1000) + 's' : '');
+    }).catch(function(err){
+      if(id !== chainReq) return;
+      setStatus('Could not load option chain: ' + err.message, true);
+    });
+  }
+
+  function renderChain(rows, spot){
+    // ATM strike
+    var atmIdx = 0;
+    if(spot !== null){
+      rows.forEach(function(r, i){ if(Math.abs(r.strike - spot) < Math.abs(rows[atmIdx].strike - spot)) atmIdx = i; });
+    } else {
+      var bestDiff = Infinity;
+      rows.forEach(function(r, i){
+        if(r.call_ltp > 0 && r.put_ltp > 0){
+          var d = Math.abs(r.call_ltp - r.put_ltp);
+          if(d < bestDiff){ bestDiff = d; atmIdx = i; }
+        }
+      });
+    }
+    var atm = rows[atmIdx].strike;
+    var shown = rows.slice(Math.max(0, atmIdx - WINDOW_STRIKES), atmIdx + WINDOW_STRIKES + 1);
+
+    var maxOI = 1;
+    shown.forEach(function(r){ maxOI = Math.max(maxOI, r.call_oi || 0, r.put_oi || 0); });
+
+    function cell(v, f){ return v === null ? '\u2014' : f(v); }
+    bodyEl.innerHTML = '';
+    shown.forEach(function(r){
+      var callITM = r.strike < atm, putITM = r.strike > atm;
+      var cb = buildup(r.call_chgOI, r.call_pchg), pb = buildup(r.put_chgOI, r.put_pchg);
+      var cw = Math.max(4, ((r.call_oi || 0) / maxOI) * 100);
+      var pw = Math.max(4, ((r.put_oi  || 0) / maxOI) * 100);
+      var tr = document.createElement('tr');
+      if(r.strike === atm) tr.className = 'atm';
+      var ci = callITM ? 'itm-c' : '', pi = putITM ? 'itm-p' : '';
+      function chg(v, itm){
+        if(v === null) return '<td class="' + itm + '">\u2014</td>';
+        return '<td class="' + (v >= 0 ? 'pos' : 'neg') + ' ' + itm + '">' + (v >= 0 ? '+' : '') + fmt(v) + '</td>';
+      }
+      tr.innerHTML =
+        '<td>' + (cb ? '<span class="buildup ' + cb.cls + '">' + cb.label + '</span>' : '\u2014') + '</td>' +
+        '<td class="' + ci + '">' + cell(r.call_iv, function(v){ return v.toFixed(2) + '%'; }) + '</td>' +
+        '<td class="' + ci + '">' + cell(r.call_vol, fmt) + '</td>' +
+        chg(r.call_chgOI, ci) +
+        '<td class="oi-bar ' + ci + '"><span class="bar c" style="width:' + cw + '%"></span><span>' + cell(r.call_oi, fmt) + '</span></td>' +
+        '<td class="' + ci + '" style="font-weight:600;">' + cell(r.call_ltp, function(v){ return v.toFixed(2); }) + '</td>' +
+        '<td class="strike">' + fmt(r.strike) + '</td>' +
+        '<td class="' + pi + '" style="font-weight:600;">' + cell(r.put_ltp, function(v){ return v.toFixed(2); }) + '</td>' +
+        '<td class="oi-bar ' + pi + '"><span class="bar p" style="width:' + pw + '%"></span><span>' + cell(r.put_oi, fmt) + '</span></td>' +
+        chg(r.put_chgOI, pi) +
+        '<td class="' + pi + '">' + cell(r.put_vol, fmt) + '</td>' +
+        '<td class="' + pi + '">' + cell(r.put_iv, function(v){ return v.toFixed(2) + '%'; }) + '</td>' +
+        '<td>' + (pb ? '<span class="buildup ' + pb.cls + '">' + pb.label + '</span>' : '\u2014') + '</td>';
+      bodyEl.appendChild(tr);
+    });
+
+    renderSummary(rows, spot);
+  }
+
+  function renderSummary(rows, spot){
+    var cOI = 0, pOI = 0, cV = 0, pV = 0;
+    rows.forEach(function(r){
+      cOI += r.call_oi || 0; pOI += r.put_oi || 0;
+      cV  += r.call_vol || 0; pV  += r.put_vol || 0;
+    });
+    function pcr(p, c){ return c > 0 ? (p / c) : null; }
+    function cr(n){ return (n / 1e7).toFixed(2) + ' Cr'; }
+    var oiPCR = pcr(pOI, cOI), volPCR = pcr(pV, cV);
+
+    $('totalOI').textContent = fmt(cOI + pOI);
+    $('oiCallCr').textContent = cr(cOI);
+    $('oiPutCr').textContent = cr(pOI);
+    $('oiPCR').textContent = oiPCR === null ? '\u2014' : oiPCR.toFixed(2);
+    var oiTot = cOI + pOI || 1;
+    document.querySelector('#totalOI').closest('.summary-card').querySelector('.seg-call').style.width = (cOI / oiTot * 100) + '%';
+    document.querySelector('#totalOI').closest('.summary-card').querySelector('.seg-put').style.width  = (pOI / oiTot * 100) + '%';
+
+    $('totalVol').textContent = fmt(cV + pV);
+    $('volCallCr').textContent = cr(cV);
+    $('volPutCr').textContent = cr(pV);
+    $('volPCR').textContent = volPCR === null ? '\u2014' : volPCR.toFixed(2);
+    var vTot = cV + pV || 1;
+    document.querySelector('#totalVol').closest('.summary-card').querySelector('.seg-call').style.width = (cV / vTot * 100) + '%';
+    document.querySelector('#totalVol').closest('.summary-card').querySelector('.seg-put').style.width  = (pV / vTot * 100) + '%';
+
+    // ticker strip
+    $('spotLabel').textContent = 'Spot \u2014 ' + symbolEl.value;
+    $('spotVal').textContent = spot === null ? '\u2014' : spot.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+    $('spotChg').textContent = '';
+    $('pcrVal').textContent = oiPCR === null ? '\u2014' : oiPCR.toFixed(2);
+    var tag = '';
+    if(oiPCR !== null) tag = oiPCR >= 1.3 ? 'Bullish' : oiPCR >= 1 ? 'Mildly bullish' : oiPCR >= 0.7 ? 'Mildly bearish' : 'Bearish';
+    $('pcrTag').textContent = tag;
+    var mp = maxPain(rows);
+    $('maxPainVal').textContent = mp === null ? '\u2014' : fmt(mp);
+    $('maxPainSub').textContent = (mp !== null && spot !== null) ? Math.round(Math.abs(mp - spot)) + ' pts from spot' : '';
+  }
+
+  // ---------- wiring ----------
+  function startRefresh(){
+    stopRefresh();
+    refreshTimer = setInterval(loadChain, REFRESH_MS);
+  }
+  function stopRefresh(){ if(refreshTimer){ clearInterval(refreshTimer); refreshTimer = null; } }
+
+  var toggleBtns = document.querySelectorAll('#modeToggle button');
+  var histDate = $('histDate');
+  toggleBtns.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      toggleBtns.forEach(function(b){ b.classList.remove('active'); });
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+      var dot = document.querySelector('.dot-live');
+      histDate.classList.toggle('show', mode === 'historical');
+      dot.classList.toggle('pulse', mode === 'live');
+      if(mode === 'live'){ loadChain(); startRefresh(); }
+      else { stopRefresh(); setStatus('Showing the last loaded chain. Historical / Prev Day data needs its own API.'); }
+    });
+  });
+
+  symbolEl.addEventListener('change', function(){
+    loadExpiries().then(loadChain).catch(function(err){ setStatus(err.message, true); });
+  });
+  expiryEl.addEventListener('change', loadChain);
+
+  // initial load: symbols -> expiries -> chain
+  loadSymbols()
+    .then(loadExpiries)
+    .then(loadChain)
+    .then(function(){ if(mode === 'live') startRefresh(); })
+    .catch(function(err){
+      setStatus('Could not load data: ' + err.message + ' (if this mentions a network/CORS error, the API must allow requests from this page\u2019s origin)', true);
+    });
+})();
 </script>
-
 </body>
 </html>
-```
