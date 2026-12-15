@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FII / DII Investment Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --border: #d9e0ea;
+      --text: #172033;
+      --muted: #64748b;
+      --green: #19b85a;
+      --red: #ff3d3d;
+      --blue: #2563eb;
+      --purple: #7c3aed;
+      --amber: #f59e0b;
+      --soft-green: #e8f8ef;
+      --soft-red: #fff0f0;
+      --soft-blue: #eef6ff;
+      --soft-purple: #f3e8ff;
+      --shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Inter, Segoe UI, Roboto, Arial, sans-serif;
+      color: var(--text);
+      background: linear-gradient(180deg, #eef3fb 0%, var(--bg) 42%, #ffffff 100%);
+    }
+
+    .page {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 22px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .title-block h1 {
+      margin: 0;
+      font-size: 26px;
+      letter-spacing: -0.03em;
+    }
+
+    .title-block p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 13px;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.04);
+    }
+
+    .pill.live { color: #0f8a45; background: var(--soft-green); border-color: #bbf0d0; }
+    .pill.sample { color: #c2410c; background: #fff7ed; border-color: #fed7aa; }
+    .pill.loading { color: var(--blue); background: var(--soft-blue); }
+
+    .button {
+      border: 0;
+      background: var(--blue);
+      color: white;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 10px 22px rgba(37, 99, 235, 0.22);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 18px;
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .sidebar {
+      padding: 16px;
+      align-self: start;
+      position: sticky;
+      top: 18px;
+    }
+
+    .sidebar h2,
+    .chart-panel h2,
+    .table-panel h2 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .sidebar small,
+    .chart-panel small,
+    .table-panel small {
+      display: block;
+      margin-top: 5px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .filter-group {
+      margin-top: 18px;
+    }
+
+    .filter-group label.group-label {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+    }
+
+    .check-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .check-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid var(--border);
+      background: white;
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .check-card input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--blue);
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .range-tabs {
+      display: grid;
+      gap: 8px;
+    }
+
+    .range-btn {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: white;
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: 0.18s ease;
+    }
+
+    .range-btn.active,
+    .range-btn:hover {
+      border-color: #93c5fd;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+
+    .note {
+      margin-top: 18px;
+      padding: 12px;
+      border-radius: 14px;
+      background: #f8fafc;
+      border: 1px dashed var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .main {
+      display: grid;
+      gap: 18px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(160px, 1fr));
+      gap: 14px;
+    }
+
+    .stat-card {
+      padding: 16px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .stat-card .label {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .stat-card .value {
+      font-size: 28px;
+      font-weight: 850;
+      letter-spacing: -0.04em;
+    }
+
+    .stat-card .subtext {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .stat-card.fii {
+      background: var(--soft-blue);
+    }
+
+    .stat-card.dii {
+      background: var(--soft-purple);
+    }
+
+    .stat-card.net.positive {
+      background: var(--soft-green);
+    }
+
+    .stat-card.net.negative {
+      background: var(--soft-red);
+    }
+
+    .chart-panel {
+      padding: 16px;
+    }
+
+    .chart-head {
+      display: flex;
+      align-items: start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 9px;
+      background: white;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .chart-wrap {
+      height: 430px;
+    }
+
+    .table-panel {
+      padding: 16px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      overflow: hidden;
+      border-radius: 14px;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 13px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: #f8fafc;
+    }
+
+    tr:hover td {
+      background: #fbfdff;
+    }
+
+    th:nth-child(n+2):nth-child(-n+5),
+    td.num {
+      text-align: right;
+    }
+
+    th:nth-child(6),
+    td:nth-child(6) {
+      text-align: center;
+    }
+
+    .num {
+      font-weight: 850;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .positive {
+      color: var(--green);
+    }
+
+    .negative {
+      color: var(--red);
+    }
+
+    .neutral {
+      color: var(--muted);
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 5px 9px;
+      font-weight: 800;
+      font-size: 12px;
+    }
+
+    .status.inflow {
+      background: var(--soft-green);
+      color: #0f8a45;
+    }
+
+    .status.outflow {
+      background: var(--soft-red);
+      color: #d32222;
+    }
+
+    .status.mixed {
+      background: #fff7ed;
+      color: #c2410c;
+    }
+
+    @media (max-width: 960px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        position: static;
+      }
+
+      .stats {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page {
+        padding: 14px;
+      }
+
+      .topbar,
+      .chart-head {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .actions,
+      .legend {
+        justify-content: flex-start;
+      }
+
+      .stats {
+        grid-template-columns: 1fr;
+      }
+
+      .chart-wrap {
+        height: 340px;
+      }
+
+      th:nth-child(5),
+      td:nth-child(5) {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="topbar">
+      <div class="title-block">
+        <h1>FII / DII Investment Dashboard</h1>
+        <p>Compare institutional cash-market flows with NIFTY price movement across daily, weekly and monthly views.</p>
+      </div>
+      <div class="actions">
+        <span class="pill loading" id="dataSource">Data: loading…</span>
+        <span class="pill" id="lastUpdated">Last updated: 10 Jul, 3:30:00 PM</span>
+        <button class="button" id="refreshBtn">Refresh</button>
+      </div>
+    </section>
+
+    <section class="grid">
+      <aside class="panel sidebar">
+        <h2>Controls</h2>
+        <small>Choose which investment flows to display and change the aggregation period.</small>
+
+        <div class="filter-group">
+          <label class="group-label">Investor type</label>
+          <div class="check-list">
+            <label class="check-card">
+              <input type="checkbox" id="fiiCheck" checked />
+              <span class="swatch" style="background: var(--blue)"></span>
+              FII investment
+            </label>
+            <label class="check-card">
+              <input type="checkbox" id="diiCheck" checked />
+              <span class="swatch" style="background: var(--purple)"></span>
+              DII investment
+            </label>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <label class="group-label">Time frame</label>
+          <div class="range-tabs" id="rangeTabs">
+            <button class="range-btn active" data-range="daily"><span>Daily</span><span>1D</span></button>
+            <button class="range-btn" data-range="weekly"><span>Weekly</span><span>1W</span></button>
+            <button class="range-btn" data-range="monthly"><span>Monthly</span><span>1M</span></button>
+          </div>
+        </div>
+
+        <div class="note">
+          Positive bars indicate net buying and negative bars indicate net selling. NIFTY cash price is shown as a separate line on the right axis.
+        </div>
+      </aside>
+
+      <section class="main">
+        <section class="stats">
+          <article class="stat-card fii">
+            <div class="label">FII net flow</div>
+            <div class="value" id="fiiTotal">₹0 Cr</div>
+            <div class="subtext" id="fiiSubtext">Selected period</div>
+          </article>
+          <article class="stat-card dii">
+            <div class="label">DII net flow</div>
+            <div class="value" id="diiTotal">₹0 Cr</div>
+            <div class="subtext" id="diiSubtext">Selected period</div>
+          </article>
+          <article class="stat-card net" id="netCard">
+            <div class="label">Combined net flow</div>
+            <div class="value" id="combinedTotal">₹0 Cr</div>
+            <div class="subtext">FII + DII</div>
+          </article>
+          <article class="stat-card">
+            <div class="label">NIFTY cash price</div>
+            <div class="value" id="niftyValue">0</div>
+            <div class="subtext" id="niftyChange">Latest close</div>
+          </article>
+        </section>
+
+        <section class="panel chart-panel">
+          <div class="chart-head">
+            <div>
+              <h2 id="chartTitle">Daily FII / DII Investment vs NIFTY</h2>
+              <small>Bars use the left axis for net investment in ₹ crore. NIFTY uses the right axis.</small>
+            </div>
+            <div class="legend">
+              <span><i class="dot" style="background: var(--blue)"></i> FII</span>
+              <span><i class="dot" style="background: var(--purple)"></i> DII</span>
+              <span><i class="dot" style="background: var(--amber)"></i> NIFTY</span>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="investmentChart"></canvas>
+          </div>
+        </section>
+
+        <section class="panel table-panel">
+          <h2>Investment flow details</h2>
+          <small>Review period-wise FII, DII, combined flow and NIFTY cash value.</small>
+          <table>
+            <thead>
+              <tr>
+                <th>Period</th>
+                <th>FII</th>
+                <th>DII</th>
+                <th>Combined</th>
+                <th>NIFTY cash</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="flowRows"></tbody>
+          </table>
+        </section>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const sampleDaily = [
+      { date: '10 Jun', fii: -1422, dii: 982, nifty: 25104 },
+      { date: '11 Jun', fii: 814, dii: -315, nifty: 25141 },
+      { date: '12 Jun', fii: -1848, dii: 1265, nifty: 24962 },
+      { date: '13 Jun', fii: -623, dii: 744, nifty: 25008 },
+      { date: '16 Jun', fii: 1185, dii: 536, nifty: 25176 },
+      { date: '17 Jun', fii: 1642, dii: -428, nifty: 25232 },
+      { date: '18 Jun', fii: -996, dii: 1390, nifty: 25198 },
+      { date: '19 Jun', fii: -2155, dii: 1728, nifty: 25074 },
+      { date: '20 Jun', fii: 522, dii: 894, nifty: 25112 },
+      { date: '23 Jun', fii: 2208, dii: -642, nifty: 25304 },
+      { date: '24 Jun', fii: 1465, dii: 318, nifty: 25412 },
+      { date: '25 Jun', fii: -734, dii: 1196, nifty: 25358 },
+      { date: '26 Jun', fii: 2982, dii: -855, nifty: 25549 },
+      { date: '27 Jun', fii: 3518, dii: 402, nifty: 25637 },
+      { date: '30 Jun', fii: -1286, dii: 1876, nifty: 25517 },
+      { date: '1 Jul', fii: -2450, dii: 2115, nifty: 25453 },
+      { date: '2 Jul', fii: 972, dii: 584, nifty: 25522 },
+      { date: '3 Jul', fii: 1886, dii: -310, nifty: 25610 },
+      { date: '4 Jul', fii: -618, dii: 1328, nifty: 25592 },
+      { date: '7 Jul', fii: -1654, dii: 2015, nifty: 25461 },
+      { date: '8 Jul', fii: -3056, dii: 2636, nifty: 24252 },
+      { date: '9 Jul', fii: 724, dii: 1108, nifty: 24358 },
+      { date: '10 Jul', fii: 1326, dii: -228, nifty: 24484 }
+    ];
+
+    let selectedRange = 'daily';
+    let chart;
+
+    const fiiCheck = document.getElementById('fiiCheck');
+    const diiCheck = document.getElementById('diiCheck');
+    const rangeTabs = document.getElementById('rangeTabs');
+    const flowRows = document.getElementById('flowRows');
+
+    function formatCurrency(value) {
+      const sign = value < 0 ? '-' : '';
+      return `${sign}₹${Math.abs(Math.round(value)).toLocaleString('en-IN')} Cr`;
+    }
+
+    function formatNumber(value) {
+      if (value === null || value === undefined || isNaN(value)) return '—';
+      return Math.round(value).toLocaleString('en-IN');
+    }
+
+    function getValueClass(value) {
+      if (value > 0) return 'positive';
+      if (value < 0) return 'negative';
+      return 'neutral';
+    }
+
+    // ---------- Live API layer ----------
+    const API_BASE = 'https://oistrikex.com/api/Fiis/historicalData';
+    const apiCache = {}; // range -> normalized rows from the API
+
+    const clean = (k) => k.toLowerCase().replace(/[^a-z]/g, '');
+
+    function findKey(row, exact, include = [], exclude = []) {
+      const keys = Object.keys(row);
+      for (const name of exact) {
+        const hit = keys.find((k) => clean(k) === name);
+        if (hit !== undefined) return hit;
+      }
+      return keys.find((k) => {
+        const c = clean(k);
+        return include.every((t) => c.includes(t)) && !exclude.some((t) => c.includes(t));
+      });
+    }
+
+    function toNum(v) {
+      if (typeof v === 'number') return v;
+      if (v === null || v === undefined) return NaN;
+      return parseFloat(String(v).replace(/[₹,\s]/g, ''));
+    }
+
+    function extractRows(json) {
+      if (Array.isArray(json)) return json;
+      if (json && typeof json === 'object') {
+        for (const v of Object.values(json)) {
+          if (Array.isArray(v) && v.length && typeof v[0] === 'object') return v;
+        }
+        for (const v of Object.values(json)) {
+          if (v && typeof v === 'object') {
+            const found = extractRows(v);
+            if (found) return found;
+          }
+        }
+      }
+      return null;
+    }
+
+    const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+
+    function parseDate(raw) {
+      if (raw === undefined || raw === null || raw === '') return null;
+      if (typeof raw === 'string') {
+        const m = raw.trim().match(/^(\d{1,2})[-\/ ]([A-Za-z]{3})[a-z]*[-\/ ](\d{4})$/);
+        if (m) {
+          const mi = MONTHS.indexOf(m[2].toLowerCase());
+          if (mi >= 0) return new Date(+m[3], mi, +m[1]);
+        }
+      }
+      let d;
+      if (typeof raw === 'number') d = new Date(raw > 1e12 ? raw : raw * 1000);
+      else d = new Date(raw);
+      return isNaN(d) ? null : d;
+    }
+
+    function normalizeRows(rows, range) {
+      if (!rows || !rows.length) return [];
+      const sample = rows[0];
+      const dateKey = findKey(sample, ['date', 'tradedate', 'day', 'timestamp', 'datetime', 'time', 'period', 'label'], ['date']);
+      const fiiKey = findKey(sample, ['fiicash', 'fii', 'fiinet', 'fiinetvalue', 'fiinetflow', 'fiinetinvestment', 'fiinetpurchasesales', 'fiivalue'], ['fii'], ['buy', 'sell', 'gross', 'purchase']);
+      const diiKey = findKey(sample, ['diicash', 'dii', 'diinet', 'diinetvalue', 'diinetflow', 'diinetinvestment', 'diinetpurchasesales', 'diivalue'], ['dii'], ['buy', 'sell', 'gross', 'purchase']);
+      const niftyKey = findKey(sample, ['indexprice', 'nifty', 'niftyclose', 'niftyprice', 'niftycash', 'niftyvalue', 'close'], ['nifty'], ['bank', 'fin', 'it']);
+
+      if (!fiiKey || !diiKey) throw new Error('Could not find FII/DII fields in response');
+
+      const out = rows.map((r) => {
+        const d = parseDate(dateKey ? r[dateKey] : null);
+        const label = d
+          ? d.toLocaleDateString('en-IN', range === 'monthly'
+              ? { month: 'short', year: 'numeric' }
+              : { day: 'numeric', month: 'short' })
+          : String(dateKey ? r[dateKey] : '');
+        const nifty = niftyKey ? toNum(r[niftyKey]) : NaN;
+        return {
+          date: label,
+          _ts: d ? d.getTime() : null,
+          fii: toNum(r[fiiKey]),
+          dii: toNum(r[diiKey]),
+          nifty: isNaN(nifty) ? null : nifty
+        };
+      }).filter((r) => !isNaN(r.fii) && !isNaN(r.dii));
+
+      if (out.length && out.every((r) => r._ts !== null)) out.sort((a, b) => a._ts - b._ts);
+      return out;
+    }
+
+    function setSource(kind, message) {
+      const el = document.getElementById('dataSource');
+      el.className = `pill ${kind}`;
+      el.textContent = kind === 'live' ? 'Data: Live API'
+        : kind === 'loading' ? 'Data: loading…'
+        : `Data: Sample (API unavailable${message ? ': ' + message : ''})`;
+    }
+
+    async function loadRange(range) {
+      setSource('loading');
+      try {
+        const res = await fetch(`${API_BASE}?timeFrame=${encodeURIComponent(range)}`, {
+          headers: { Accept: 'application/json' },
+          cache: 'no-store'
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        console.log('[FII/DII API]', range, json);
+        const rows = normalizeRows(extractRows(json), range);
+        if (!rows.length) throw new Error('No usable rows in response');
+        apiCache[range] = rows;
+        setSource('live');
+        refreshTimestamp();
+      } catch (err) {
+        console.warn('[FII/DII API] failed, using fallback:', err);
+        delete apiCache[range];
+        setSource('sample', err.message);
+      }
+    }
+
+    // ---------- Data selection ----------
+    function aggregateData(range) {
+      if (apiCache[range]) return apiCache[range];
+
+      const base = apiCache.daily || sampleDaily;
+      if (range === 'daily') return base;
+
+      const chunkSize = range === 'weekly' ? 5 : 20;
+      const labelPrefix = range === 'weekly' ? 'Week' : 'Month';
+      const groups = [];
+
+      for (let i = 0; i < base.length; i += chunkSize) {
+        const chunk = base.slice(i, i + chunkSize);
+        groups.push({
+          date: `${labelPrefix} ${groups.length + 1}`,
+          fii: chunk.reduce((sum, item) => sum + item.fii, 0),
+          dii: chunk.reduce((sum, item) => sum + item.dii, 0),
+          nifty: chunk[chunk.length - 1].nifty
+        });
+      }
+
+      return groups;
+    }
+
+    function getCurrentData() {
+      return aggregateData(selectedRange);
+    }
+
+    function getStatus(item) {
+      const combined = item.fii + item.dii;
+      if (item.fii > 0 && item.dii > 0) return 'Inflow';
+      if (item.fii < 0 && item.dii < 0) return 'Outflow';
+      if (combined > 0) return 'Mixed +';
+      if (combined < 0) return 'Mixed -';
+      return 'Mixed';
+    }
+
+    function updateStats(data) {
+      const fiiTotal = data.reduce((sum, item) => sum + item.fii, 0);
+      const diiTotal = data.reduce((sum, item) => sum + item.dii, 0);
+      const combinedTotal = fiiTotal + diiTotal;
+      const niftyVals = data.map((item) => item.nifty).filter((v) => v !== null && v !== undefined);
+      const firstNifty = niftyVals[0] || 0;
+      const lastNifty = niftyVals[niftyVals.length - 1] || 0;
+      const niftyMove = lastNifty - firstNifty;
+
+      document.getElementById('fiiTotal').textContent = formatCurrency(fiiTotal);
+      document.getElementById('fiiTotal').className = `value ${getValueClass(fiiTotal)}`;
+      document.getElementById('diiTotal').textContent = formatCurrency(diiTotal);
+      document.getElementById('diiTotal').className = `value ${getValueClass(diiTotal)}`;
+      document.getElementById('combinedTotal').textContent = formatCurrency(combinedTotal);
+      document.getElementById('combinedTotal').className = `value ${getValueClass(combinedTotal)}`;
+      document.getElementById('niftyValue').textContent = formatNumber(lastNifty);
+      document.getElementById('niftyChange').textContent = `${niftyMove >= 0 ? '+' : ''}${formatNumber(niftyMove)} points in selected period`;
+
+      const netCard = document.getElementById('netCard');
+      netCard.classList.remove('positive', 'negative');
+      netCard.classList.add(combinedTotal >= 0 ? 'positive' : 'negative');
+
+      document.getElementById('fiiSubtext').textContent = selectedRange === 'daily' ? 'Daily data total' : `${selectedRange[0].toUpperCase()}${selectedRange.slice(1)} aggregated total`;
+      document.getElementById('diiSubtext').textContent = selectedRange === 'daily' ? 'Daily data total' : `${selectedRange[0].toUpperCase()}${selectedRange.slice(1)} aggregated total`;
+    }
+
+    function chartDatasets() {
+      const datasets = [];
+
+      if (fiiCheck.checked) {
+        datasets.push({
+          type: 'bar',
+          label: 'FII investment',
+          data: getCurrentData().map((item) => item.fii),
+          backgroundColor: getCurrentData().map((item) => item.fii >= 0 ? 'rgba(37, 99, 235, 0.78)' : 'rgba(255, 61, 61, 0.72)'),
+          borderColor: getCurrentData().map((item) => item.fii >= 0 ? '#2563eb' : '#ff3d3d'),
+          borderWidth: 1,
+          borderRadius: 7,
+          yAxisID: 'investment'
+        });
+      }
+
+      if (diiCheck.checked) {
+        datasets.push({
+          type: 'bar',
+          label: 'DII investment',
+          data: getCurrentData().map((item) => item.dii),
+          backgroundColor: getCurrentData().map((item) => item.dii >= 0 ? 'rgba(124, 58, 237, 0.72)' : 'rgba(255, 61, 61, 0.48)'),
+          borderColor: getCurrentData().map((item) => item.dii >= 0 ? '#7c3aed' : '#ff3d3d'),
+          borderWidth: 1,
+          borderRadius: 7,
+          yAxisID: 'investment'
+        });
+      }
+
+      datasets.push({
+        type: 'line',
+        label: 'NIFTY cash price',
+        data: getCurrentData().map((item) => item.nifty),
+        borderColor: '#f59e0b',
+        backgroundColor: 'rgba(245, 158, 11, 0.12)',
+        pointBackgroundColor: '#f59e0b',
+        pointBorderColor: '#ffffff',
+        pointBorderWidth: 2,
+        borderWidth: 3,
+        tension: 0.35,
+        yAxisID: 'nifty'
+      });
+
+      return datasets;
+    }
+
+    function buildChart() {
+      const ctx = document.getElementById('investmentChart');
+      chart = new Chart(ctx, {
+        data: {
+          labels: getCurrentData().map((item) => item.date),
+          datasets: chartDatasets()
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false
+          },
+          plugins: {
+            legend: {
+              display: false
+            },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              titleColor: '#ffffff',
+              bodyColor: '#ffffff',
+              padding: 12,
+              cornerRadius: 10,
+              callbacks: {
+                label: function(context) {
+                  if (context.dataset.yAxisID === 'nifty') {
+                    return `${context.dataset.label}: ${formatNumber(context.raw)}`;
+                  }
+                  return `${context.dataset.label}: ${formatCurrency(context.raw)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              stacked: false,
+              grid: {
+                color: '#e5e7eb'
+              }
+            },
+            investment: {
+              type: 'linear',
+              position: 'left',
+              grid: {
+                color: '#e5e7eb'
+              },
+              ticks: {
+                callback: (value) => `${value} Cr`
+              },
+              title: {
+                display: true,
+                text: 'Investment ₹ Cr'
+              }
+            },
+            nifty: {
+              type: 'linear',
+              position: 'right',
+              grid: {
+                drawOnChartArea: false
+              },
+              ticks: {
+                callback: (value) => formatNumber(value)
+              },
+              title: {
+                display: true,
+                text: 'NIFTY cash price'
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function updateChart() {
+      chart.data.labels = getCurrentData().map((item) => item.date);
+      chart.data.datasets = chartDatasets();
+      chart.update();
+    }
+
+    function renderRows(data) {
+      flowRows.innerHTML = data
+        .map((item) => {
+          const combined = item.fii + item.dii;
+          const status = getStatus(item);
+          const statusClass = status === 'Inflow' ? 'inflow' : status === 'Outflow' ? 'outflow' : 'mixed';
+          return `
+            <tr>
+              <td><strong>${item.date}</strong></td>
+              <td class="num ${getValueClass(item.fii)}">${formatCurrency(item.fii)}</td>
+              <td class="num ${getValueClass(item.dii)}">${formatCurrency(item.dii)}</td>
+              <td class="num ${getValueClass(combined)}">${formatCurrency(combined)}</td>
+              <td class="num">${formatNumber(item.nifty)}</td>
+              <td><span class="status ${statusClass}">${status}</span></td>
+            </tr>`;
+        })
+        .join('');
+    }
+
+    function updateDashboard() {
+      if (!fiiCheck.checked && !diiCheck.checked) {
+        fiiCheck.checked = true;
+        diiCheck.checked = true;
+      }
+
+      const data = getCurrentData();
+      updateStats(data);
+      updateChart();
+      renderRows(data);
+      document.getElementById('chartTitle').textContent = `${selectedRange[0].toUpperCase()}${selectedRange.slice(1)} FII / DII Investment vs NIFTY`;
+    }
+
+    function refreshTimestamp() {
+      const now = new Date();
+      const formatter = new Intl.DateTimeFormat('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        hour: 'numeric',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      });
+      document.getElementById('lastUpdated').textContent = `Last updated: ${formatter.format(now)}`;
+    }
+
+    rangeTabs.querySelectorAll('button').forEach((button) => {
+      button.addEventListener('click', async () => {
+        selectedRange = button.dataset.range;
+        rangeTabs.querySelectorAll('button').forEach((item) => item.classList.remove('active'));
+        button.classList.add('active');
+        if (!apiCache[selectedRange]) await loadRange(selectedRange);
+        updateDashboard();
+      });
+    });
+
+    fiiCheck.addEventListener('change', updateDashboard);
+    diiCheck.addEventListener('change', updateDashboard);
+    document.getElementById('refreshBtn').addEventListener('click', async () => {
+      delete apiCache[selectedRange];
+      await loadRange(selectedRange);
+      refreshTimestamp();
+      updateDashboard();
+    });
+
+    buildChart();
+    updateDashboard();           // render fallback data immediately
+    loadRange(selectedRange).then(updateDashboard);  // then swap in live API data
+  </script>
+</body>
+</html>
