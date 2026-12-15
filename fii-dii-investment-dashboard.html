@@ -669,7 +669,9 @@
         const label = d
           ? d.toLocaleDateString('en-IN', range === 'monthly'
               ? { month: 'short', year: 'numeric' }
-              : { day: 'numeric', month: 'short' })
+              : range === 'weekly'
+                ? { day: 'numeric', month: 'short', year: 'numeric' }
+                : { day: 'numeric', month: 'short' })
           : String(dateKey ? r[dateKey] : '');
         const nifty = niftyKey ? toNum(r[niftyKey]) : NaN;
         return {
